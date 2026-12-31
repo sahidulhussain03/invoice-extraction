@@ -1,0 +1,104 @@
+/* Colours, fonts and base radius live in .streamlit/config.toml.
+   Custom rules target the st-key-* classes generated from key= in app.py. */
+
+:root {
+  --body-h: calc(100dvh - 122px); /* viewport minus title, tabs and footer */
+}
+
+/* Sharp edges everywhere, including parts the theme setting does not reach. */
+*, *::before, *::after { border-radius: 0 !important; }
+
+/* No stable key exists for these: Streamlit's top bar, page gutter and (below)
+   the inner drop area of the file uploader. */
+[data-testid="stHeader"] { display: none; }
+[data-testid="stMainBlockContainer"] { padding: 4px 12px 0 !important; }
+
+.st-key-page { gap: 4px; }
+.st-key-titlebar { border-bottom: 1px solid #c5ccd3; min-height: 24px; }
+
+/* Every tab body has the same height, so the footer never moves.
+   min/max-height because Streamlit's flex layout ignores plain height. */
+.st-key-body_upload, .st-key-body_validate, .st-key-body_export {
+  min-height: var(--body-h);
+  max-height: var(--body-h);
+  overflow: hidden;
+  gap: 6px;
+}
+/* Upload tab: centred drop zone, with the file grid beneath it. */
+.st-key-body_upload { justify-content: safe center; overflow-y: auto; }
+.st-key-dropzone { width: min(640px, 100%); margin: 0 auto; }
+.st-key-dropzone [data-testid="stFileUploaderDropzone"] {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 220px;
+  background: #f7f9fb;
+  border: 2px dashed #7f93a6;
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms;
+}
+.st-key-dropzone [data-testid="stFileUploaderDropzone"]:hover,
+.st-key-dropzone [data-testid="stFileUploaderDropzone"]:focus-within {
+  background: #eaf1f7;
+  border-color: #1f4e79;
+}
+.st-key-dropzone [data-testid="stFileUploaderDropzone"]::before {
+  content: "Drag and drop PDF files here";
+  font-size: 20px;
+  font-weight: 600;
+}
+.st-key-dropzone [data-testid="stFileUploaderDropzoneInstructions"] { flex: none; }
+.st-key-dropzone button {
+  padding: 8px 28px;
+  background: #1f4e79;
+  border-color: #1f4e79;
+  color: #ffffff;
+}
+.st-key-dropzone button:hover { background: #173b5c; color: #ffffff; }
+
+/* Reserved, so nothing shifts when the progress bar appears. */
+.st-key-progress { min-height: 34px; }
+
+/* Independently scrolling panels. */
+.st-key-pdf_panel, .st-key-data_panel {
+  min-height: calc(var(--body-h) - 40px);
+  max-height: calc(var(--body-h) - 40px);
+  overflow-y: auto;
+  padding: 8px;
+  gap: 6px;
+}
+.st-key-json_panel {
+  min-height: calc(var(--body-h) - 36px);
+  max-height: calc(var(--body-h) - 36px);
+  overflow-y: auto;
+  padding: 8px;
+}
+.st-key-pdf_panel { background: #e6eaee; }
+
+.st-key-footer { border-top: 1px solid #c5ccd3; padding-top: 4px; }
+.st-key-footer button:disabled {
+  background: #eceff2;
+  color: #66717c;
+  border: 1px dashed #aab3bc;
+  cursor: not-allowed;
+}
+
+/* Keep the dataframe toolbar, but remove its per-grid CSV export action. */
+[data-testid="stElementToolbar"] button[aria-label="Download as CSV: Uploaded PDF files with their extraction status. Select one file."],
+[data-testid="stElementToolbar"] button[title="Download as CSV: Uploaded PDF files with their extraction status. Select one file."] {
+  display: none !important;
+}
+
+/* Stacked layout: let the page scroll and keep each panel usable. */
+@media (max-width: 640px) {
+  .st-key-body_upload, .st-key-body_validate, .st-key-body_export {
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  .st-key-pdf_panel, .st-key-data_panel, .st-key-json_panel {
+    min-height: 60dvh;
+    max-height: 60dvh;
+  }
+}

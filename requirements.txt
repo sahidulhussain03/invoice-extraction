@@ -1,0 +1,5 @@
+streamlit>=1.57
+pypdfium2
+pandas
+psycopg[binary]>=3.2,<4
+python-dotenv>=1,<2

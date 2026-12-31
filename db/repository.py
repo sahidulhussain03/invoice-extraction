@@ -134,6 +134,46 @@ WHERE id = %(payment_id)s AND reversed_at IS NULL
 RETURNING id
 """
 
+# A failed upload is reset so it can be retried; a finished or running one is left alone.
+UPSERT_UPLOAD = """
+INSERT INTO uploads (file_name, sha256, stored_path, page_count)
+VALUES (%(file_name)s, %(sha256)s, %(stored_path)s, %(page_count)s)
+ON CONFLICT (sha256) DO UPDATE SET
+    file_name = EXCLUDED.file_name, stored_path = EXCLUDED.stored_path,
+    page_count = EXCLUDED.page_count, status = 'uploaded',
+    error_stage = NULL, error_message = NULL, uploaded_at = now()
+WHERE uploads.status IN ('uploaded', 'failed')
+RETURNING id, status, processed_at
+"""
+
+FIND_UPLOAD = "SELECT id, status, processed_at FROM uploads WHERE sha256 = %(sha256)s"
+
+# processed_at doubles as the start time, so a crashed extraction can be claimed again.
+CLAIM_UPLOAD = """
+UPDATE uploads SET status = 'processing', processed_at = now(),
+    error_stage = NULL, error_message = NULL
+WHERE id = %(upload_id)s AND (
+    status IN ('uploaded', 'failed')
+    OR (status = 'processing' AND processed_at < now() - interval '15 minutes')
+)
+RETURNING file_name, stored_path
+"""
+
+UPLOAD_STATUS = "SELECT status FROM uploads WHERE id = %(upload_id)s"
+
+FINISH_UPLOAD = """
+UPDATE uploads SET status = 'done', processed_at = now(),
+    extracted_json = %(extracted)s, extractor_version = %(version)s
+WHERE id = %(upload_id)s
+"""
+
+FAIL_UPLOAD = """
+UPDATE uploads SET status = 'failed', processed_at = now(),
+    error_stage = %(stage)s, error_message = %(message)s,
+    extracted_json = COALESCE(%(extracted)s, extracted_json)
+WHERE id = %(upload_id)s
+"""
+
 CHARGE_FIELDS = (
     "freight_charges", "shipping_charges", "handling_charges", "insurance_charges",
     "other_charges",
@@ -326,6 +366,47 @@ def store_document(
         if not is_invoice:
             conn.execute(LINK_WAITING_INVOICES, {**params, "purchase_order_id": document_id})
     return StoreResult("inserted", table, document_id)
+
+
+def record_upload(
+    conn: Connection, file_name: str, sha256: str, stored_path: str, page_count: int
+) -> tuple:
+    """Insert or refresh the row for this content; returns (id, status, processed_at)."""
+    params = {
+        "file_name": file_name,
+        "sha256": sha256,
+        "stored_path": stored_path,
+        "page_count": page_count,
+    }
+    with conn.transaction():
+        row = conn.execute(UPSERT_UPLOAD, params).fetchone()
+        return row or conn.execute(FIND_UPLOAD, params).fetchone()
+
+
+def claim_upload(conn: Connection, upload_id: int) -> tuple | None:
+    """Mark an upload as processing; returns (file_name, stored_path), or None if not allowed."""
+    return conn.execute(CLAIM_UPLOAD, {"upload_id": upload_id}).fetchone()
+
+
+def upload_status(conn: Connection, upload_id: int) -> str | None:
+    return _value(conn, UPLOAD_STATUS, {"upload_id": upload_id})
+
+
+def finish_upload(conn: Connection, upload_id: int, extracted: dict, version: str) -> None:
+    params = {"upload_id": upload_id, "extracted": Jsonb(extracted), "version": version}
+    conn.execute(FINISH_UPLOAD, params)
+
+
+def fail_upload(
+    conn: Connection, upload_id: int, stage: str, message: str, extracted: dict | None = None
+) -> None:
+    params = {
+        "upload_id": upload_id,
+        "stage": stage,
+        "message": message,
+        "extracted": _json(extracted),
+    }
+    conn.execute(FAIL_UPLOAD, params)
 
 
 def reference_reused(conn: Connection, invoice_id: int, reference: str) -> bool:

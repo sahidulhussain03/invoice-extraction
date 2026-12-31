@@ -1,5 +1,5 @@
 /* Colours, fonts and base radius live in .streamlit/config.toml.
-   Custom rules target the st-key-* classes generated from key= in app.py. */
+   Custom rules target the st-key-* classes generated from key= in the UI modules. */
 
 :root {
   --body-h: calc(100dvh - 122px); /* viewport minus title, tabs and footer */
@@ -85,8 +85,8 @@
 }
 
 /* Keep the dataframe toolbar, but remove its per-grid CSV export action. */
-[data-testid="stElementToolbar"] button[aria-label="Download as CSV: Uploaded PDF files with their extraction status. Select one file."],
-[data-testid="stElementToolbar"] button[title="Download as CSV: Uploaded PDF files with their extraction status. Select one file."] {
+[data-testid="stElementToolbar"] button[aria-label="Download as CSV: Uploaded PDF files with their extraction status. Select files to extract."],
+[data-testid="stElementToolbar"] button[title="Download as CSV: Uploaded PDF files with their extraction status. Select files to extract."] {
   display: none !important;
 }
 
